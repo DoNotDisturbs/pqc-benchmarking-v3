@@ -1,6 +1,8 @@
 [submodule "oqs-provider"]
 	path = oqs-provider
 	url = https://github.com/DoNotDisturbs/oqs-provider.git
+	branch = main
 [submodule "liboqs"]
 	path = liboqs
 	url = https://github.com/DoNotDisturbs/liboqs.git
+	branch = main
