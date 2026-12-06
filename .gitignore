@@ -23,3 +23,6 @@ __pycache__/
 # OS generated files
 .DS_Store
 desktop.ini
+
+# Build workspace (sources, builds, installs) created by setup.sh
+workspace/
