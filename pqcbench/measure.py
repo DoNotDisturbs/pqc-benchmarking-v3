@@ -144,4 +144,8 @@ def _private_key_size(pkcs8: bytes, public: int, alg: Algorithm) -> int:
         return len(der_children(key)[0][1]) - public
     if alg.family == "mldsa":          # SEQUENCE { seed, expanded key }
         return len(der_children(der_children(key)[0][1])[-1][1])
+    if alg.family == "ecdsa":          # SEQUENCE { version, private key, public key }
+        return len(der_children(der_children(key)[0][1])[1][1])
+    if alg.family == "ed25519":        # OCTET STRING
+        return len(der_children(key)[0][1])
     return len(key)

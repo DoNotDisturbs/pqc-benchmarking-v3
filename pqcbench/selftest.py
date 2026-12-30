@@ -43,7 +43,9 @@ def test_algorithm(stack: Stack, alg: registry.Algorithm) -> None:
                                   env=stack.env(alg.only), capture_output=True, check=True)
             return done.stdout
 
-        half = sizes["signature"] // 2
+        # An ECDSA signature is two numbers; its middle is where the second one starts,
+        # and a change there would only make it unreadable. So change the second number.
+        half = sizes["signature"] // (4 if alg.family == "ecdsa" else 2)
         cert, csr = der("x509", FILES["cert"]), der("req", FILES["csr"])
         issuer = cert.index(b"mycompany.com")
         subject = cert.index(b"mycompany.com", issuer + 1)

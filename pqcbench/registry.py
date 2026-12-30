@@ -32,6 +32,8 @@ class Algorithm:
         """Arguments that select this algorithm in "openssl genpkey"."""
         if self.family == "rsa":
             return ["-algorithm", "RSA", "-pkeyopt", f"rsa_keygen_bits:{self.name.split('-')[1]}"]
+        if self.family == "ecdsa":
+            return ["-algorithm", "EC", "-pkeyopt", f"ec_paramgen_curve:P-{self.name.split('-P')[1]}"]
         return ["-algorithm", self.name]
 
 

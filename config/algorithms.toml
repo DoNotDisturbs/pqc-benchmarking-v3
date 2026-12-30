@@ -75,11 +75,21 @@ provider = "default"
 "SLH-DSA-SHAKE-256s" = 5
 "SLH-DSA-SHAKE-256f" = 5
 
-# RSA-2048 has no post-quantum level; 0 means "none".
+# The classical algorithms have no post-quantum level; 0 means "none".
 [baselines.families.rsa]
 label = "RSA"
 provider = "default"
 sets = { "RSA-2048" = 0 }
+
+[baselines.families.ecdsa]
+label = "ECDSA"
+provider = "default"
+sets = { "ECDSA-P256" = 0 }
+
+[baselines.families.ed25519]
+label = "Ed25519"
+provider = "default"
+sets = { "Ed25519" = 0 }
 
 [baselines.families.falcon]
 label = "Falcon"

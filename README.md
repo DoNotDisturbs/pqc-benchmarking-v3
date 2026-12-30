@@ -14,7 +14,7 @@ This project measures the additional post-quantum signature candidates of NIST's
 | UOV | 12 | 12 |
 | **Total** | **141** | **109** |
 
-HAWK was withdrawn and is not included. ML-DSA, SLH-DSA, RSA-2048 (all from OpenSSL) and Falcon (from liboqs) are measured as baselines.
+HAWK was withdrawn and is not included. Baselines are ML-DSA, SLH-DSA, RSA-2048, ECDSA with P-256 and Ed25519 (all from OpenSSL), and Falcon (from liboqs).
 
 ## Quick start
 
@@ -63,7 +63,20 @@ For every command, [harness/launcher.c](harness/launcher.c) records wall-clock t
 | AES, SHA-2, SHA-3/SHAKE | hardware accelerated | hardware accelerated |
 | ML-DSA in OpenSSL | without the AVX2 NTT | as released |
 
-Each exists for `round2` and `round3`. Because symmetric primitives are fast in both, `ref` and `native` differ only in the candidate's own code. `audit` checks this in four ways: the build options, the C code after preprocessing (hand-written SIMD in `ref` only in AES, Rijndael and Keccak files), the machine code, and a profile of real operations of every parameter set.
+The baselines run once per profile, in the `round3` builds. What the two profiles mean for them:
+
+| Baseline | `ref` | `native` |
+|---|---|---|
+| ML-DSA | OpenSSL's portable C | OpenSSL with its AVX2 NTT |
+| Falcon | PQClean's portable C | PQClean's AVX2 code |
+| SLH-DSA, Ed25519 | same as `native` | OpenSSL as released; it has only portable C for them, besides the hash functions |
+| RSA-2048, ECDSA P-256 | same as `native` | OpenSSL as released, with its assembly arithmetic |
+
+RSA and ECDSA have no reference implementation comparable to a NIST submission, and no one deploys them without the assembly. A version slowed down on purpose would make the candidates look better than they are. So they are one fixed yardstick, shown in both profiles, and must not be described as reference code.
+
+ML-DSA and SLH-DSA come from OpenSSL although liboqs has them too. OpenSSL 4 always uses its own ML-DSA, even when asked for the one of oqs-provider, because both have the same identifiers. The SLH-DSA of liboqs computes SHA-2 in plain C, which breaks the rule above and makes signing more than 3 times slower. The ML-DSA of liboqs is faster than that of OpenSSL, but by only about 0.1 ms per signature.
+
+The candidates' builds exist for `round2` and `round3`. Because symmetric primitives are fast in both, `ref` and `native` differ only in the candidate's own code. `audit` checks this in four ways: the build options, the C code after preprocessing (hand-written SIMD in `ref` only in AES, Rijndael and Keccak files), the machine code, and a profile of real operations of every parameter set.
 
 Everything is built from pinned sources listed in [config/stacks.toml](config/stacks.toml), using forks of [liboqs](https://github.com/DoNotDisturbs/liboqs) and [oqs-provider](https://github.com/DoNotDisturbs/oqs-provider). To build from local clones, set their `url` in `config/local.toml`, which git ignores.
 
@@ -90,6 +103,8 @@ A counter that is not available is stored as `null`, never as 0. `nivcsw` counts
 - **QR-UOV Round 3 `native`** fills two lookup tables of 1 MB each the first time a process uses it, which takes about 3 ms (11 million cycles). This is the authors' design. Every `openssl` command is a new process, so every key generation, signature and verification pays it, and the smallest sets are slower than `ref` here although the algorithm itself is several times faster. A long-running server would pay it once.
 - **MAYO and MQOM** have no separate reference code; `ref` is the authors' portable C.
 - **SHA-3 is not equally fast everywhere.** liboqs uses AVX2, OpenSSL scalar assembly, so ML-DSA and SLH-DSA-SHAKE gain less from acceleration than the candidates.
+- **SLH-DSA** in OpenSSL computes one hash at a time. The SPHINCS+ team's AVX2 code, which computes several at once, is in neither OpenSSL nor liboqs and is not measured.
+- **ECDSA signatures** vary between 70 and 72 bytes because of their encoding; `sizes.json` has the size of one of them.
 - **AVX-512** code runs only on CPUs that have it. The session's manifest records the CPU.
 - MQOM names of Round 2 end in `r3` or `r5`. That is the number of rounds, not the security level.
 

@@ -6,7 +6,8 @@
  *
  * Repeats key generation, signing and verification through OpenSSL, each for the
  * given CPU time, and records the current instruction address once per millisecond.
- * This needs no privileges, unlike perf. ALGORITHM is an OpenSSL name, or RSA-<bits>.
+ * This needs no privileges, unlike perf. ALGORITHM is an OpenSSL name,
+ * RSA-<bits> or ECDSA-P<bits>.
  *
  * Output: one line "@k <address>", "@s ..." or "@v ..." per sample, then a copy of
  * /proc/self/maps to translate addresses into functions.
@@ -53,9 +54,16 @@ static double cpu_seconds(void) {
 }
 
 static EVP_PKEY *keygen(const char *name) {
-    EVP_PKEY *key = strncmp(name, "RSA-", 4) == 0
-                    ? EVP_PKEY_Q_keygen(NULL, NULL, "RSA", (size_t)atoi(name + 4))
-                    : EVP_PKEY_Q_keygen(NULL, NULL, name);
+    EVP_PKEY *key;
+    if (strncmp(name, "RSA-", 4) == 0) {
+        key = EVP_PKEY_Q_keygen(NULL, NULL, "RSA", (size_t)atoi(name + 4));
+    } else if (strncmp(name, "ECDSA-P", 7) == 0) {
+        char curve[16];
+        snprintf(curve, sizeof curve, "P-%s", name + 7);
+        key = EVP_PKEY_Q_keygen(NULL, NULL, "EC", curve);
+    } else {
+        key = EVP_PKEY_Q_keygen(NULL, NULL, name);
+    }
     if (key == NULL) {
         die("key generation");
     }
