@@ -7,10 +7,6 @@
 *.bin
 *.err
 
-# Timing data
-results/*
-results/
-
 # Python cache files
 __pycache__/
 
@@ -23,9 +19,6 @@ __pycache__/
 # OS generated files
 .DS_Store
 desktop.ini
-
-# Build workspace (sources, builds, installs) created by setup.sh
-workspace/
 
 # Benchmark tool: sources, builds and installs / raw measurement sessions
 _build/
