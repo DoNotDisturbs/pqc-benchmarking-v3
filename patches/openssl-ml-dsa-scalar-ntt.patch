@@ -1,0 +1,14 @@
+diff --git a/crypto/ml_dsa/ml_dsa_ntt.c b/crypto/ml_dsa/ml_dsa_ntt.c
+index 17a6380..1994139 100644
+--- a/crypto/ml_dsa/ml_dsa_ntt.c
++++ b/crypto/ml_dsa/ml_dsa_ntt.c
+@@ -12,7 +12,8 @@
+ #include <openssl/crypto.h>
+ 
+ /* Assembly function declarations for AVX2 implementations */
+-#if !defined(OPENSSL_NO_ASM) && (defined(__x86_64) || defined(__x86_64__) || defined(_M_AMD64) || defined(_M_X64))
++/* pqc-benchmarking "ref" profile: use the portable C NTT below, not the AVX2 one. */
++#if 0 && !defined(OPENSSL_NO_ASM) && (defined(__x86_64) || defined(__x86_64__) || defined(_M_AMD64) || defined(_M_X64))
+ #define ML_DSA_NTT_ASM
+ int ml_dsa_ntt_avx2_capable(void);
+ void ml_dsa_poly_ntt_avx2(uint32_t *p_coeff, const uint32_t *p_zetas);

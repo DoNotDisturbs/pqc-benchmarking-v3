@@ -1,0 +1,75 @@
+diff --git a/oqsprov/oqsprov.c b/oqsprov/oqsprov.c
+index 0bc4ac4..7f8f96b 100644
+--- a/oqsprov/oqsprov.c
++++ b/oqsprov/oqsprov.c
+@@ -42,6 +42,22 @@ STACK_OF(OPENSSL_STRING) * oqsprov_get_rt_disabled_algs() {
+     return rt_disabled_algs;
+ }
+ 
++/*
++ * Benchmarking: if the environment variable OQSPROV_ONLY is set, only the
++ * algorithm with that name is registered. OpenSSL's lookups slow down with the
++ * number of registered algorithms, which would otherwise be part of every
++ * measurement.
++ */
++static const char *rt_only_alg = NULL;
++
++static int alg_is_hidden(const char *name) {
++    if (name == NULL)
++        return 0;
++    if (rt_only_alg != NULL && strcmp(name, rt_only_alg) != 0)
++        return 1;
++    return sk_OPENSSL_STRING_find(rt_disabled_algs, (char *)name) >= 0;
++}
++
+ /*
+  * Forward declarations to ensure that interface functions are correctly
+  * defined.
+@@ -2406,8 +2422,7 @@ int cnt_rt_disabled(const OSSL_ALGORITHM orig[], int len) {
+     int dcnt = 0;
+ 
+     for (int i = 0; i < len - 1; i++)
+-        if (sk_OPENSSL_STRING_find(rt_disabled_algs,
+-                                   (char *)orig[i].algorithm_names) >= 0)
++        if (alg_is_hidden(orig[i].algorithm_names))
+             dcnt++;
+     return dcnt;
+ }
+@@ -2415,14 +2430,13 @@ int cnt_rt_disabled(const OSSL_ALGORITHM orig[], int len) {
+ #define FILTERED_ALGS(algs)                                                    \
+     if (!rt_algo_filter_enabled)                                               \
+         return algs;                                                           \
+-    d_algs = cnt_rt_disabled(algs, OSSL_NELEM(algs));                          \
+     if (algs##_rt == NULL) {                                                   \
++        d_algs = cnt_rt_disabled(algs, OSSL_NELEM(algs));                      \
+         algs##_rt = OPENSSL_malloc(sizeof(OSSL_ALGORITHM) *                    \
+                                    (OSSL_NELEM(algs) - d_algs));               \
+         n_cnt = 0;                                                             \
+         for (int i = 0; i < OSSL_NELEM(algs); i++) {                           \
+-            if (sk_OPENSSL_STRING_find(rt_disabled_algs,                       \
+-                                       (char *)algs[i].algorithm_names) < 0) { \
++            if (!alg_is_hidden(algs[i].algorithm_names)) {                     \
+                 *(algs##_rt + n_cnt) = algs[i];                                \
+                 n_cnt++;                                                       \
+             }                                                                  \
+@@ -2519,6 +2533,9 @@ int OQS_PROVIDER_ENTRYPOINT_NAME(const OSSL_CORE_HANDLE *handle,
+                                     {NULL, 0, NULL, 0, 0}};
+     if (!rt_disabled_algs)
+         rt_disabled_algs = sk_OPENSSL_STRING_new(algname_strcmp);
++    rt_only_alg = getenv("OQSPROV_ONLY");
++    if (rt_only_alg != NULL)
++        rt_algo_filter_enabled = 1;
+ 
+     OQS_init();
+ 
+@@ -2684,9 +2701,7 @@ int OQS_PROVIDER_ENTRYPOINT_NAME(const OSSL_CORE_HANDLE *handle,
+                              oqs_oid_alg_list[i + 1]);
+         } else {
+             // Skip OID/sigid registration for version-disabled algorithms
+-            if (rt_disabled_algs &&
+-                sk_OPENSSL_STRING_find(rt_disabled_algs,
+-                                       (char *)oqs_oid_alg_list[i + 1]) >= 0)
++            if (alg_is_hidden(oqs_oid_alg_list[i + 1]))
+                 goto end_for;
+             if (!c_obj_create(handle, oqs_oid_alg_list[i],
+                               oqs_oid_alg_list[i + 1],

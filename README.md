@@ -1,197 +1,120 @@
-# NIST Round 3 Additional Digital Signatures: PKI / X.509 Performance Evaluation
+# PQC signatures in X.509: NIST Round 2 vs Round 3
 
-This repository benchmarks post-quantum digital-signature schemes in an OpenSSL/X.509 public-key infrastructure workflow rather than measuring only raw signature primitives.
+This project measures the additional post-quantum signature candidates of NIST's Round 3 in a real certificate workflow, driven through the OpenSSL command line. Every candidate is measured in its Round 2 and its Round 3 version, and each of those as reference code and as optimized code.
 
-The current work is a migration of the earlier NIST Additional Signatures Round 2 benchmark to the Round 3 candidate set and updated implementations.
+| Candidate | Round 2 sets | Round 3 sets |
+|---|---:|---:|
+| FAEST | 12 | 12 |
+| MAYO | 4 | 4 |
+| MQOM | 36 | 18 |
+| QR-UOV | 24 | 30 |
+| SDitH | 6 | 12 |
+| SNOVA | 44 | 18 |
+| SQIsign | 3 | 3 |
+| UOV | 12 | 12 |
+| **Total** | **141** | **109** |
 
-> [!IMPORTANT]
-> **Round 3 migration is still in progress.**
->
-> The custom `liboqs` and `oqs-provider` integrations are under active build and validation. Some benchmark/test metadata in this repository still reflects Round 2 parameter sets and identifiers. Do not treat current benchmark output as final Round 3 results until the migration checklist is complete.
+HAWK was withdrawn and is not included. ML-DSA, SLH-DSA, RSA-2048 (all from OpenSSL) and Falcon (from liboqs) are measured as baselines.
 
-## NIST Round 3 scope
+## Quick start
 
-NIST announced nine Round 3 Additional Digital Signature candidates on May 14, 2026:
-
-- FAEST
-- HAWK
-- MAYO
-- MQOM
-- QR-UOV
-- SDitH
-- SNOVA
-- SQIsign
-- UOV
-
-HAWK has since been withdrawn from the NIST Additional Digital Signatures process. The active Round 3 benchmark therefore focuses on the remaining eight candidates. HAWK may be retained only as an explicitly labeled historical comparison.
-
-Official NIST Round 3 page:
-https://csrc.nist.gov/projects/pqc-dig-sig/round-3-additional-signatures
-
-NIST Round 3 announcement:
-https://csrc.nist.gov/News/2026/nist-advances-9-candidates-to-the-3rd-round-of-pqc
-
-## Custom Open Quantum Safe forks
-
-This project uses research forks of `liboqs` and `oqs-provider` so that Round 3 candidate implementations and controlled backend variants can be exposed through OpenSSL.
-
-- `liboqs`: https://github.com/DoNotDisturbs/liboqs/tree/ds-0.16.0-round3-dev
-- `oqs-provider`: https://github.com/DoNotDisturbs/oqs-provider/tree/0.10.0-round3-dev
-
-The top-level repository also contains these repositories as Git submodules.
-
-> [!WARNING]
-> The submodule commit pointers on `pqc-benchmarking-v3/main` may temporarily lag the active Round 3 development branches while integration work is being validated. Update the submodule pointers only after the corresponding custom branch build has passed and the branch has been pushed.
-
-## Current integration targets
-
-| Family | NIST Round 3 status | Benchmark backend plan | Integration status |
-|---|---|---|---|
-| FAEST | Active | REF + AVX2 | Custom `liboqs` integration under validation |
-| HAWK | Withdrawn | Historical only | Not part of the active Round 3 benchmark |
-| MAYO | Active | Current liboqs Round 3 implementation | Present in current Round 3 stack |
-| MQOM | Active | Current liboqs Round 3 implementation | Present in current Round 3 stack |
-| QR-UOV | Active | REF + AVX2; AES/SHAKE variants | Custom `liboqs` integration under validation |
-| SDitH | Active | REF + AVX2 | Custom per-variant Round 3 integration under validation |
-| SNOVA | Active | Current liboqs Round 3 implementation | Present in current Round 3 stack |
-| SQIsign | Active | REF + Broadwell | Custom `liboqs` integration under validation |
-| UOV | Active | Current liboqs Round 3 implementation | Present in current Round 3 stack |
-
-For custom candidate integrations, official candidate source files are kept unchanged. Adaptation is performed in the integration layer, such as CMake configuration, liboqs wrappers, namespace adapters, provider metadata, and OpenSSL-facing registration.
-
-## Baselines
-
-The benchmark can also include established or standardized signature schemes for comparison:
-
-- ML-DSA / CRYSTALS-Dilithium
-- SLH-DSA / SPHINCS+
-- Falcon / FN-DSA work in progress at NIST
-- RSA, when a classical baseline is useful
-
-These baselines must be labeled separately from the NIST Additional Digital Signatures Round 3 candidates.
-
-## What is benchmarked?
-
-The main benchmark is the X.509 lifecycle for each enabled signature method:
-
-1. private/public key-pair generation;
-2. Certificate Signing Request (CSR) generation;
-3. certificate signing / self-signed certificate generation;
-4. certificate verification.
-
-The benchmark records, where available:
-
-- user and kernel CPU time;
-- wall-clock time;
-- CPU cycles;
-- maximum resident set size / Peak RSS;
-- public-key size;
-- private-key size;
-- signature size;
-- encoded X.509 artifact sizes such as SPKI, CSR, certificate, and certificate-chain size.
-
-The project is X.509-first. TLS measurements are a separate later stage and must not be mixed into the primary PKI benchmark unless explicitly enabled and documented.
-
-## Repetition policy
-
-The final benchmark protocol targets repeated measurements for stable summary statistics.
-
-> [!CAUTION]
-> During Round 3 integration testing, `run_benchmarks.py` currently defaults to **1 run** so failures can be debugged quickly. The final experimental run count must be changed and frozen before collecting publication-quality results. Previous documentation referring to 1000 runs should be treated as the target protocol, not the current script default.
-
-For each final benchmark configuration, record the exact:
-
-- repository commit;
-- `liboqs` commit;
-- `oqs-provider` commit;
-- OpenSSL version;
-- compiler and compiler version;
-- CPU model and enabled instruction set;
-- build flags;
-- algorithm/backend identifier;
-- run count.
-
-## Build status
-
-The previous `scripts/install_pqc_openssl.sh` workflow still contains Round 2 branch names and should **not** be used as the authoritative Round 3 setup procedure until it is rewritten and validated.
-
-During the migration, build the three layers explicitly:
-
-```text
-custom liboqs
-    ↓
-custom oqs-provider generated against that liboqs source tree
-    ↓
-OpenSSL 3.x loading the resulting oqsprovider module
-```
-
-The current development branches are:
-
-```text
-liboqs:       ds-0.16.0-round3-dev
-oqs-provider: 0.10.0-round3-dev
-```
-
-## Benchmarking
-
-Once the Round 3 build is frozen and verified, benchmark execution remains centered on:
+You need x86-64 Linux with AES-NI and AVX2, Python 3.11 or newer, and `git perl make cmake ninja gcc`. There are no Python packages to install.
 
 ```bash
-./run_benchmarks.py
+./bench.py setup            # fetch and build everything (a few minutes)
+./bench.py test             # run the workflow once per algorithm; forgeries must be rejected
+./bench.py audit            # check that each build contains and runs the code it should
+./bench.py doctor --fix     # prepare the computer; asks before every change
+./bench.py run              # measure: 1000 runs of everything
+./bench.py report           # tables of the newest session
+./bench.py doctor --restore # put the computer's settings back
 ```
 
-Headless execution:
+`./bench.py` without arguments opens a menu for the same actions. `./bench.py COMMAND --help` lists the options.
+
+Smaller runs, and continuing one that was stopped with Ctrl-C or by a crash:
 
 ```bash
-./run_benchmarking_headless.sh
+./bench.py run round3-ref -a mayo -a 'faest128*' -n 100 --name first-look
+./bench.py run --resume first-look
 ```
 
-Results are written under the project `results/` directory.
+## What is measured
 
-> [!TIP]
-> Run performance experiments on an otherwise idle system. Record CPU frequency/governor settings and avoid mixing measurements collected under different build flags or hardware conditions.
+One iteration runs five `openssl` commands. Each is a new process, so program start is included.
 
-## Testing
+| Step | Command | Cryptographic work |
+|---|---|---|
+| private | `genpkey` | one key generation |
+| public | `pkey -pubout` | none: reads and writes the key |
+| csr | `req -new` | one signature |
+| cert | `x509 -req` | one verification (of the request) and one signature |
+| verify | `verify -check_ss_sig` | one verification |
 
-Family-level tests are dispatched with:
+`-check_ss_sig` is essential. Without it OpenSSL does not check the signature of a self-signed certificate, and even a corrupted one is reported as `OK`. **Verification times from earlier versions of this project did not include a verification and cannot be compared with these.**
 
-```bash
-./tests/run_tests.sh <FAMILY>
+For every command, [harness/launcher.c](harness/launcher.c) records wall-clock time, CPU time, peak memory, and CPU cycles and instructions in user and kernel mode. The command runs on one fixed core, files are kept in memory, and algorithms take turns in shuffled order, so that slow changes such as temperature affect all of them alike.
+
+## The four builds
+
+| | `ref` | `native` |
+|---|---|---|
+| Candidate code | the authors' reference code, compiled for `x86-64-v2` | the authors' optimized code for this CPU |
+| AES, SHA-2, SHA-3/SHAKE | hardware accelerated | hardware accelerated |
+| ML-DSA in OpenSSL | without the AVX2 NTT | as released |
+
+Each exists for `round2` and `round3`. Because symmetric primitives are fast in both, `ref` and `native` differ only in the candidate's own code. `audit` checks this in four ways: the build options, the C code after preprocessing (hand-written SIMD in `ref` only in AES, Rijndael and Keccak files), the machine code, and a profile of real operations of every parameter set.
+
+Everything is built from pinned sources listed in [config/stacks.toml](config/stacks.toml), using forks of [liboqs](https://github.com/DoNotDisturbs/liboqs) and [oqs-provider](https://github.com/DoNotDisturbs/oqs-provider). To build from local clones, set their `url` in `config/local.toml`, which git ignores.
+
+While one algorithm is measured, oqs-provider registers only that algorithm ([patches/oqs-provider-only.patch](patches/oqs-provider-only.patch)). OpenSSL gets slower with every registered algorithm, and the Round 2 provider has more of them. Without the patch, even ML-DSA, whose code is identical in both, took 30% longer in the Round 2 build.
+
+## Results
+
+```
+_results/<session>/
+  manifest.json                      machine, settings, commits, commands, algorithms
+  sizes.json                         key, signature, certificate and file sizes
+  samples/<stack>/<algorithm>.jsonl  every single measurement
+  report/                            written by "bench.py report"
+    report.md  summary.csv  sizes.csv  rounds.csv
 ```
 
-For example:
+A counter that is not available is stored as `null`, never as 0. `nivcsw` counts short interruptions by the operating system; one to three per command are normal on every core. A session cannot be continued after a rebuild or after the computer's settings changed, so one session never mixes different conditions.
 
-```bash
-./tests/run_tests.sh FAEST
-./tests/run_tests.sh QR-UOV
-./tests/run_tests.sh SDitH
-./tests/run_tests.sh SQISign
-```
+## Limits to keep in mind
 
-The Round 2 test-family list is also being migrated. A family should be considered supported only when its current Round 3 provider identifiers successfully complete key generation, CSR creation, certificate creation, and verification.
+- **OpenSSL's own cost.** Starting `openssl` and handling keys takes about 2 ms, more than many schemes need for a signature. The report lists this cost for each build. A small gap of about 0.1 ms between the Round 2 and Round 3 builds remains.
+- **FAEST `ref`** uses AES-NI code the authors published after Round 2: that of their Round 3 package, and for the one-way function of FAEST-EM-192 and FAEST-EM-256 that of faest-ref v3.0.3. GCC's vector types, which the authors use for field arithmetic, are turned off, so everything except AES and Rijndael is plain C.
+- **SNOVA_V_S (Round 3) `native`** signs about 1.7 times slower than the separate GFNI code in the submission package. The liboqs fork uses the authors' SNOVA v3.1 from GitHub, where their own speed test shows the same. The other SNOVA sets are within about 10%.
+- **QR-UOV Round 3 `native`** fills two lookup tables of 1 MB each the first time a process uses it, which takes about 3 ms (11 million cycles). This is the authors' design. Every `openssl` command is a new process, so every key generation, signature and verification pays it, and the smallest sets are slower than `ref` here although the algorithm itself is several times faster. A long-running server would pay it once.
+- **MAYO and MQOM** have no separate reference code; `ref` is the authors' portable C.
+- **SHA-3 is not equally fast everywhere.** liboqs uses AVX2, OpenSSL scalar assembly, so ML-DSA and SLH-DSA-SHAKE gain less from acceleration than the candidates.
+- **AVX-512** code runs only on CPUs that have it. The session's manifest records the CPU.
+- MQOM names of Round 2 end in `r3` or `r5`. That is the number of rounds, not the security level.
 
-## Reproducibility and source integrity
+## Which version of each candidate
 
-For research reproducibility:
+The code is what the authors submitted to NIST, not their newest work, so that both rounds are fixed and citable. Newer upstream versions of FAEST, MAYO, MQOM, SNOVA and UOV exist and can be faster. Differences from the packages on NIST's website:
 
-- official candidate source files should remain byte-for-byte unchanged whenever the integration policy requires source preservation;
-- build/integration wrappers should be clearly separated from official candidate source;
-- REF and optimized backends should be independently addressable when both are benchmarked;
-- frozen scientific artifacts must not be overwritten by later diagnostic runs;
-- source/archive hashes and exact commit hashes should be recorded with final results;
-- hard-coded Round 2 key/signature sizes must be removed or independently validated before Round 3 benchmarking.
+| Candidate | Difference |
+|---|---|
+| MQOM Round 2 | v2.1 (36 sets), while NIST's page has v2.0 (24 sets); signatures differ between the two |
+| UOV Round 2 | the authors' GitHub code; same output as the package |
+| SNOVA Round 3 | the authors' GitHub code (v3.1); same output as the package |
 
-## Cleaning
+Output was compared with the submissions' known-answer tests, 100 records per parameter set.
 
-Project-level temporary benchmark output can be inspected or removed with:
+## Layout
 
-```bash
-./clean --dry-run
-./clean --apply
-```
-
-Read the output before deleting submodule/build data.
+| Path | Contents |
+|---|---|
+| [bench.py](bench.py), [pqcbench/](pqcbench/) | the command-line tool |
+| [harness/](harness/) | launcher for measuring, profiler for `audit` |
+| [config/](config/) | what to build and which algorithms to measure |
+| [patches/](patches/) | the changes made to OpenSSL and oqs-provider |
+| `_build/`, `_results/` | builds and measurements, ignored by git |
 
 ## License
 
-See [`LICENSE.md`](LICENSE.md).
+See [LICENSE.md](LICENSE.md).
