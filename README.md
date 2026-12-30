@@ -99,7 +99,7 @@ A counter that is not available is stored as `null`, never as 0. `nivcsw` counts
 
 - **OpenSSL's own cost.** Starting `openssl` and handling keys takes about 2 ms, more than many schemes need for a signature. The report lists this cost for each build. A small gap of about 0.1 ms between the Round 2 and Round 3 builds remains.
 - **FAEST `ref`** uses AES-NI code the authors published after Round 2: that of their Round 3 package, and for the one-way function of FAEST-EM-192 and FAEST-EM-256 that of faest-ref v3.0.3. GCC's vector types, which the authors use for field arithmetic, are turned off, so everything except AES and Rijndael is plain C.
-- **SNOVA_V_S (Round 3) `native`** signs about 1.7 times slower than the separate GFNI code in the submission package. The liboqs fork uses the authors' SNOVA v3.1 from GitHub, where their own speed test shows the same. The other SNOVA sets are within about 10%.
+- **SNOVA Round 2 `native` signing is not constant-time.** It is the AVX2 code of the submission package, which looks up tables at positions that depend on the secret key. The authors later replaced it in their liboqs version with constant-time code that takes up to 2.5 times as long to sign. This project measures what was submitted, so it uses the faster code. The Round 3 package describes its signing code as constant-time (not checked here). Part of the difference between the rounds can therefore be the price of that protection.
 - **QR-UOV Round 3 `native`** fills two lookup tables of 1 MB each the first time a process uses it, which takes about 3 ms (11 million cycles). This is the authors' design. Every `openssl` command is a new process, so every key generation, signature and verification pays it, and the smallest sets are slower than `ref` here although the algorithm itself is several times faster. A long-running server would pay it once.
 - **MAYO and MQOM** have no separate reference code; `ref` is the authors' portable C.
 - **SHA-3 is not equally fast everywhere.** liboqs uses AVX2, OpenSSL scalar assembly, so ML-DSA and SLH-DSA-SHAKE gain less from acceleration than the candidates.
@@ -116,9 +116,26 @@ The code is what the authors submitted to NIST, not their newest work, so that b
 |---|---|
 | MQOM Round 2 | v2.1 (36 sets), while NIST's page has v2.0 (24 sets); signatures differ between the two |
 | UOV Round 2 | the authors' GitHub code; same output as the package |
-| SNOVA Round 3 | the authors' GitHub code (v3.1); same output as the package |
+| SNOVA Round 2 | `native` is the package's AVX2 code; `ref` is compiled from the authors' liboqs version on GitHub; same output as the package |
+| SNOVA Round 3 | `native` is the package's GFNI code; `ref` is the authors' GitHub code (v3.1); same output as the package |
 
 Output was compared with the submissions' known-answer tests, 100 records per parameter set.
+
+### Are all parameter sets included?
+
+Yes: every set that a submission proposes and ships code for, in both rounds. The names and the key and signature sizes were compared with the tables of the 16 specifications. The only differences are single bytes for three QR-UOV sizes (with AES and with SHAKE), because the Round 2 specification rounds down.
+
+The specifications also mention the variants below. They are not measured, because the packages have no ready-made build or test vectors for them:
+
+| Specification | Not included |
+|---|---|
+| MAYO, both rounds | Table 2.2, additional parameter sets |
+| MQOM, both rounds | the VOLEitH variant and (Round 3) the "non-optimized" variant, shown for comparison |
+| QR-UOV Round 3 | Appendix C, expanded keys; the signing countermeasure of Table 15 |
+| SDitH, both rounds | Section 6: F256, TCitH and (Round 3) "simple" variants |
+| SNOVA Round 3 | Table 6, alternative parameter sets |
+| SQIsign Round 3 | Table 20, alternative primes |
+| UOV, both rounds | public-key expansion with 4-round AES |
 
 ## Layout
 
