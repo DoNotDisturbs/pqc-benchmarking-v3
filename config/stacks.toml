@@ -1,0 +1,42 @@
+# What gets built. A stack is one round of the candidates plus one profile:
+#   ref      the submitters' reference code
+#   native   the submitters' optimized code for this machine
+# AES, SHA-2 and SHA-3 are hardware accelerated in both profiles.
+#
+# Put local overrides (for example a local clone as "url") in config/local.toml,
+# which has the same layout and is ignored by git.
+
+[openssl]
+url = "https://github.com/openssl/openssl.git"
+tag = "openssl-4.1.1"
+commit = "e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39"
+configure = ["shared", "no-tests", "no-docs"]
+
+[liboqs]
+url = "https://github.com/DoNotDisturbs/liboqs.git"
+
+[oqs-provider]
+url = "https://github.com/DoNotDisturbs/oqs-provider.git"
+# Lets each measurement register only the algorithm it measures. Without it, OpenSSL's
+# overhead depends on how many algorithms a round has, and Round 3 looks faster.
+patches = ["patches/oqs-provider-only.patch"]
+
+[rounds.round2]
+liboqs_branch = "0.16.0-round2-dev"
+provider_branch = "0.12.0-round2-dev"
+build_script = "scripts/build_round2.sh"
+
+[rounds.round3]
+liboqs_branch = "0.16.0-round3-dev"
+provider_branch = "0.12.0-round3-dev"
+build_script = "scripts/build_round3.sh"
+
+# liboqs_opt is the --opt level of the fork's build script. All compiler and CMake
+# flags of the profiles are defined there and nowhere else.
+[profiles.ref]
+liboqs_opt = "ref"
+openssl_patches = ["patches/openssl-ml-dsa-scalar-ntt.patch"]
+
+[profiles.native]
+liboqs_opt = "native"
+openssl_patches = []

@@ -1,0 +1,102 @@
+# Which signature algorithms are benchmarked.
+#
+# Parameter set names and security levels are read from the oqs-provider source of
+# each round, so they always match what was built. A family lists only how to find
+# its sets there. Hybrids (p256_..., rsa3072_...) are never included.
+#
+#   pattern   regular expression that must match the whole provider name
+#   sets      (expected number of sets per round) guards against silent changes
+
+[candidates.faest]
+label = "FAEST"
+pattern = "faest(em)?\\d+[sf]"
+sets = { round2 = 12, round3 = 12 }
+
+[candidates.mayo]
+label = "MAYO"
+pattern = "mayo\\d"
+sets = { round2 = 4, round3 = 4 }
+
+# In Round 2 names "r3" and "r5" are the number of rounds, not the security level.
+[candidates.mqom]
+label = "MQOM"
+pattern = "mqom\\dcat\\d.*"
+sets = { round2 = 36, round3 = 18 }
+
+[candidates.qruov]
+label = "QR-UOV"
+pattern = "qruov\\dq.*"
+sets = { round2 = 24, round3 = 30 }
+
+[candidates.sdith]
+label = "SDitH"
+pattern = "sdithcat\\d.*"
+sets = { round2 = 6, round3 = 12 }
+
+[candidates.snova]
+label = "SNOVA"
+pattern = "snova.*"
+sets = { round2 = 44, round3 = 18 }
+
+[candidates.sqisign]
+label = "SQIsign"
+pattern = "sqisign.*"
+sets = { round2 = 3, round3 = 3 }
+
+[candidates.uov]
+label = "UOV"
+pattern = "OV_.*"
+sets = { round2 = 12, round3 = 12 }
+
+# Baselines do not depend on the round, so they run once per profile, on the
+# stacks of "round". provider is where the implementation comes from.
+[baselines]
+round = "round3"
+
+[baselines.families.mldsa]
+label = "ML-DSA"
+provider = "default"
+sets = { "ML-DSA-44" = 2, "ML-DSA-65" = 3, "ML-DSA-87" = 5 }
+
+[baselines.families.slhdsa]
+label = "SLH-DSA"
+provider = "default"
+[baselines.families.slhdsa.sets]
+"SLH-DSA-SHA2-128s" = 1
+"SLH-DSA-SHA2-128f" = 1
+"SLH-DSA-SHA2-192s" = 3
+"SLH-DSA-SHA2-192f" = 3
+"SLH-DSA-SHA2-256s" = 5
+"SLH-DSA-SHA2-256f" = 5
+"SLH-DSA-SHAKE-128s" = 1
+"SLH-DSA-SHAKE-128f" = 1
+"SLH-DSA-SHAKE-192s" = 3
+"SLH-DSA-SHAKE-192f" = 3
+"SLH-DSA-SHAKE-256s" = 5
+"SLH-DSA-SHAKE-256f" = 5
+
+# The classical algorithms have no post-quantum level; 0 means "none".
+[baselines.families.rsa]
+label = "RSA"
+provider = "default"
+sets = { "RSA-2048" = 0 }
+
+[baselines.families.ecdsa]
+label = "ECDSA"
+provider = "default"
+sets = { "ECDSA-P256" = 0 }
+
+[baselines.families.ed25519]
+label = "Ed25519"
+provider = "default"
+sets = { "Ed25519" = 0 }
+
+[baselines.families.falcon]
+label = "Falcon"
+provider = "oqsprovider"
+sets = { "falcon512" = 1, "falcon1024" = 5 }
+
+# Measured by earlier versions of this project. Not part of either round's
+# comparison and not built; listed so the names in old results stay explained.
+[historical]
+families = ["CROSS", "HAWK", "LESS", "Mirath", "PERK", "RYDE"]

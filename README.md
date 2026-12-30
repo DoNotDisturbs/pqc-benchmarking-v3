@@ -1,262 +1,152 @@
-# NIST 'Round 2' Additional Digital Signatures Performance Evaluation  
+# PQC signatures in X.509: NIST Round 2 vs Round 3
 
-Performance benchmarks on the fourteen 'Round 2' additional digital-signature algorithms submitted to *NIST's Post-Quantum Cryptography Round 2 — Additional Digital Signature Schemes* [^1], conducted to analyze their performance in the context of public key infrastructure (PKI). More specifically, we evaluate the performance of these algorithms when integrated into OpenSSL following the X.509 standard - not just the raw algorithm performance. 
+This project measures the additional post-quantum signature candidates of NIST's Round 3 in a real certificate workflow, driven through the OpenSSL command line. Every candidate is measured in its Round 2 and its Round 3 version, and each of those as reference code and as optimized code.
 
-Jump to [Building & Benchmarking](#building--benchmarking) for instructions on how to utilize this benchmarking setup.  
+| Candidate | Round 2 sets | Round 3 sets |
+|---|---:|---:|
+| FAEST | 12 | 12 |
+| MAYO | 4 | 4 |
+| MQOM | 36 | 18 |
+| QR-UOV | 24 | 30 |
+| SDitH | 6 | 12 |
+| SNOVA | 44 | 18 |
+| SQIsign | 3 | 3 |
+| UOV | 12 | 12 |
+| **Total** | **141** | **109** |
 
-> [!NOTE]  
-> This repository uses our own forks of liboqs and oqs-provider, cloned during inital setup. They can be found at the following links:
-> - liboqs fork: [https://github.com/NectarCoder/liboqs/tree/ds-0.14.0-round2-dev](https://github.com/NectarCoder/liboqs/tree/ds-0.14.0-round2-dev)
-> - oqs-provider fork: [https://github.com/NectarCoder/oqs-provider/tree/0.10.0-round2-dev](https://github.com/NectarCoder/oqs-provider/tree/0.10.0-round2-dev)
+HAWK was withdrawn and is not included. Baselines are ML-DSA, SLH-DSA, RSA-2048, ECDSA with P-256 and Ed25519 (all from OpenSSL), and Falcon (from liboqs).
 
-## Project Context: Algorithm & Metrics
+## Quick start
 
-### List of Algorithms
-
-The following 14 Round 2 algorithms are benchmarked [^1]:  
-
-- CROSS
-- FAEST
-- HAWK
-- LESS
-- MAYO
-- Mirath
-- MQOM
-- PERK
-- QR-UOV
-- RYDE
-- SDitH
-- SNOVA
-- SQISign
-- UOV
-
-In order to provide a comparative baseline, the current 3 standardized schemes [^2] are also benchmarked:  
-
-- CRYSTALS-Dilithium (Now known as ML-DSA) (FIPS 204)
-- Sphincs+ (Now known as SLH-DSA) (FIPS 205)
-- FALCON (To be standardized as FN-DSA) (FIPS 206)
-
-### What are the benchmarks?  
-
-The benchmarks focus on measuring the performance of each algorithm version in terms of key generation, request, signing, and verification times.  
-For each metric, we respectively note the algorithm version and the NIST security level (1, 2, 3, 4, 5) [^3].
-In general, the objective is to find:  
-
-- Time taken to:
-    - Generate a private & public key pair
-    - Generate Certificate Signing Request (CSR)
-    - Sign the CSR and generate a self-signed certificate
-    - Verify the self-signed certificate (in milliseconds)
-- CPU cycles taken to:
-    - Generate a private & public key pair
-    - Generate Certificate Signing Request (CSR)
-    - Sign the CSR and generate a self-signed certificate
-    - Verify the self-signed certificate (in CPU cycles)
-- Memory consumption during:
-    - Key pair generation
-    - CSR generation
-    - Certificate signing
-    - Certificate verification (in KB)
-
-We also note the following details per algorithm version:
-- Algorithm ID (e.g. p256_mldsa44 = Dilithium/ML-DSA NIST Level 2, combined with p256 ECDSA)
-- Algorithm Name (e.g. ML-DSA/Dilithium)
-- NIST Security Level
-- Public Key Size (in bytes)
-- Private Key Size (in bytes)
-- Signature Size (in bytes)
-
-More technically, we define the metrics listed below:  
-
-<details>
-<summary>Click to expand: Full List of Metrics</summary>
-
-- **User & kernel time** *(total CPU time, in milliseconds)* for <u>generating the private/public keypair</u>
-- **User & kernel time** *(total CPU time, in milliseconds)* for <u>generating the CSR</u>
-- **User & kernel time** *(total CPU time, in milliseconds)* for <u>signing CSR & generate a self-signed certificate</u>
-- **User & kernel time** *(total CPU time, in milliseconds)* for <u>verifying the self-signed certificate</u>
-- **Real time** *(wall-clock time, in milliseconds)* for <u>generating the private/public keypair</u>
-- **Real time** *(wall-clock time, in milliseconds)* for <u>generating the CSR</u>
-- **Real time** *(wall-clock time, in milliseconds)* for <u>signing CSR & generating a self-signed certificate</u>
-- **Real time** *(wall-clock time, in milliseconds)* for <u>verifying the self-signed certificate</u>
-- **CPU Cycles** for <u>generating the private/public keypair</u>
-- **CPU Cycles** for <u>generating the CSR</u>
-- **CPU Cycles** for <u>signing CSR & generating a self-signed certificate</u>
-- **CPU Cycles** for <u>verifying the self-signed certificate</u>
-- **Maximum memory usage/Peak RSS (Resident Set Size)** *(in KB)* for <u>generating the private/public keypair</u>
-- **Maximum memory usage/Peak RSS (Resident Set Size)** *(in KB)* for <u>generating the CSR</u>
-- **Maximum memory usage/Peak RSS (Resident Set Size)** *(in KB)* for <u>signing CSR & generating a self-signed certificate</u>
-- **Maximum memory usage/Peak RSS (Resident Set Size)** *(in KB)* for <u>verifying the self-signed certificate</u>
-
-</details>
-
-Based on these metrics, the actual benchmarks are calculated ***(over 1000 attempts for each algorithm)***:
-
-<details>
-<summary>Click to expand: Full List of Benchmarks</summary>
-
-- **Average CPU time** for <u>generating the private/public keypair</u>
-- **Average CPU time** for <u>generating the CSR</u>
-- **Average CPU time** for <u>signing CSR & generating a self-signed certificate</u>
-- **Average CPU time** for <u>verifying the self-signed certificate</u>
-- **Average wall-clock time** for <u>generating the private/public keypair</u>
-- **Average wall-clock time** for <u>generating the CSR</u>
-- **Average wall-clock time** for <u>signing CSR & generating a self-signed certificate</u>
-- **Average wall-clock time** for <u>verifying the self-signed certificate</u>
-- **Median CPU time** for <u>generating the private/public keypair</u>
-- **Median CPU time** for <u>generating the CSR</u>
-- **Median CPU time** for <u>signing CSR & generating a self-signed certificate</u>
-- **Median CPU time** for <u>verifying the self-signed certificate</u>
-- **Median wall-clock time** for <u>generating the private/public keypair</u>
-- **Median wall-clock time** for <u>generating the CSR</u>
-- **Median wall-clock time** for <u>signing CSR & generating a self-signed certificate</u>
-- **Median wall-clock time** for <u>verifying the self-signed certificate</u>
-- **Average CPU Cycles** for <u>generating the private/public keypair</u>
-- **Average CPU Cycles** for <u>generating the CSR</u>
-- **Average CPU Cycles** for <u>signing CSR & generating a self-signed certificate</u>
-- **Average CPU Cycles** for <u>verifying the self-signed certificate</u>
-- **Median CPU Cycles** for <u>generating the private/public keypair</u>
-- **Median CPU Cycles** for <u>generating the CSR</u>
-- **Median CPU Cycles** for <u>signing CSR & generating a self-signed certificate</u>
-- **Median CPU Cycles** for <u>verifying the self-signed certificate</u>
-- **Average Peak RSS** for <u>generating the private/public keypair</u>
-- **Average Peak RSS** for <u>generating the CSR</u>
-- **Average Peak RSS** for <u>signing CSR & generating a self-signed certificate</u>
-- **Average Peak RSS** for <u>verifying the self-signed certificate</u>
-- **Median Peak RSS** for <u>generating the private/public keypair</u>
-- **Median Peak RSS** for <u>generating the CSR</u>
-- **Median Peak RSS** for <u>signing CSR & generating a self-signed certificate</u>
-- **Median Peak RSS** for <u>verifying the self-signed certificate</u>
-
-</details>
-
-## Building & Benchmarking
-
-### Prerequisites
-
-This project uses OpenSSL, liboqs, and oqs-provider; these must be setup before running benchmarks.  
-
-> [!WARNING]
-> These instructions are designed for a <u>Bash shell environment on Ubuntu (22-24)</u>. Running them on other platforms may require manual adjustments or additional dependencies.
-
-
-1. Setup Dependencies  
-From the project root, run [scripts/install_dependencies.sh](/scripts/install_dependencies.sh):  
+You need x86-64 Linux with AES-NI and AVX2, Python 3.11 or newer, and `git perl make cmake ninja gcc`. There are no Python packages to install.
 
 ```bash
-# sudo access is required
-./scripts/install_dependencies.sh
+./bench.py setup            # fetch and build everything (a few minutes)
+./bench.py test             # run the workflow once per algorithm; forgeries must be rejected
+./bench.py audit            # check that each build contains and runs the code it should
+./bench.py doctor --fix     # prepare the computer; asks before every change
+./bench.py run              # measure: 1000 runs of everything
+./bench.py report           # tables of the newest session
+./bench.py doctor --restore # put the computer's settings back
 ```
 
-2. Setup OpenSSL with oqs-provider and liboqs
-From the project root, run [scripts/install_pqc_openssl.sh](/scripts/install_pqc_openssl.sh):
+`./bench.py` without arguments opens a menu for the same actions. `./bench.py COMMAND --help` lists the options.
+
+Smaller runs, and continuing one that was stopped with Ctrl-C or by a crash:
 
 ```bash
-# This version of OpenSSL does not override the system install
-# and is local to the project directory.
-./scripts/install_pqc_openssl.sh
+./bench.py run round3-ref -a mayo -a 'faest128*' -n 100 --name first-look
+./bench.py run --resume first-look
 ```
 
-3. Set perf permissions
-To be able to count CPU cycles, the system perf paranoia level needs to be set to 1 or lower.  
-From the project root, run [scripts/set_perf_level.sh](/scripts/set_perf_level.sh) (This will set the level to 1): 
+## What is measured
 
-```bash
-# sudo access is required
-./scripts/set_perf_level.sh
+One iteration runs five `openssl` commands. Each is a new process, so program start is included.
+
+| Step | Command | Cryptographic work |
+|---|---|---|
+| private | `genpkey` | one key generation |
+| public | `pkey -pubout` | none: reads and writes the key |
+| csr | `req -new` | one signature |
+| cert | `x509 -req` | one verification (of the request) and one signature |
+| verify | `verify -check_ss_sig` | one verification |
+
+`-check_ss_sig` is essential. Without it OpenSSL does not check the signature of a self-signed certificate, and even a corrupted one is reported as `OK`. **Verification times from earlier versions of this project did not include a verification and cannot be compared with these.**
+
+For every command, [harness/launcher.c](harness/launcher.c) records wall-clock time, CPU time, peak memory, and CPU cycles and instructions in user and kernel mode. The command runs on one fixed core, files are kept in memory, and algorithms take turns in shuffled order, so that slow changes such as temperature affect all of them alike.
+
+## The four builds
+
+| | `ref` | `native` |
+|---|---|---|
+| Candidate code | the authors' reference code, compiled for `x86-64-v2` | the authors' optimized code for this CPU |
+| AES, SHA-2, SHA-3/SHAKE | hardware accelerated | hardware accelerated |
+| ML-DSA in OpenSSL | without the AVX2 NTT | as released |
+
+The baselines run once per profile, in the `round3` builds. What the two profiles mean for them:
+
+| Baseline | `ref` | `native` |
+|---|---|---|
+| ML-DSA | OpenSSL's portable C | OpenSSL with its AVX2 NTT |
+| Falcon | PQClean's portable C | PQClean's AVX2 code |
+| SLH-DSA, Ed25519 | same as `native` | OpenSSL as released; it has only portable C for them, besides the hash functions |
+| RSA-2048, ECDSA P-256 | same as `native` | OpenSSL as released, with its assembly arithmetic |
+
+RSA and ECDSA have no reference implementation comparable to a NIST submission, and no one deploys them without the assembly. A version slowed down on purpose would make the candidates look better than they are. So they are one fixed yardstick, shown in both profiles, and must not be described as reference code.
+
+ML-DSA and SLH-DSA come from OpenSSL although liboqs has them too. OpenSSL 4 always uses its own ML-DSA, even when asked for the one of oqs-provider, because both have the same identifiers. The SLH-DSA of liboqs computes SHA-2 in plain C, which breaks the rule above and makes signing more than 3 times slower. The ML-DSA of liboqs is faster than that of OpenSSL, but by only about 0.1 ms per signature.
+
+The candidates' builds exist for `round2` and `round3`. Because symmetric primitives are fast in both, `ref` and `native` differ only in the candidate's own code. `audit` checks this in four ways: the build options, the C code after preprocessing (hand-written SIMD in `ref` only in AES, Rijndael and Keccak files), the machine code, and a profile of real operations of every parameter set.
+
+Everything is built from pinned sources listed in [config/stacks.toml](config/stacks.toml), using forks of [liboqs](https://github.com/DoNotDisturbs/liboqs) and [oqs-provider](https://github.com/DoNotDisturbs/oqs-provider). To build from local clones, set their `url` in `config/local.toml`, which git ignores.
+
+While one algorithm is measured, oqs-provider registers only that algorithm ([patches/oqs-provider-only.patch](patches/oqs-provider-only.patch)). OpenSSL gets slower with every registered algorithm, and the Round 2 provider has more of them. Without the patch, even ML-DSA, whose code is identical in both, took 30% longer in the Round 2 build.
+
+## Results
+
+```
+_results/<session>/
+  manifest.json                      machine, settings, commits, commands, algorithms
+  sizes.json                         key, signature, certificate and file sizes
+  samples/<stack>/<algorithm>.jsonl  every single measurement
+  report/                            written by "bench.py report"
+    report.md  summary.csv  sizes.csv  rounds.csv
 ```
 
-> [!WARNING]
-> Setting perf paranoia to 1 lowers kernel security controls; do not leave this enabled on shared or production systems.
-> 
-> To revert after benchmarking, run:
+A counter that is not available is stored as `null`, never as 0. `nivcsw` counts short interruptions by the operating system; one to three per command are normal on every core. A session cannot be continued after a rebuild or after the computer's settings changed, so one session never mixes different conditions.
 
-```bash
-# sudo access is required
-./scripts/reset_perf_level.sh
-```
+## Limits to keep in mind
 
-### Benchmarking
+- **OpenSSL's own cost.** Starting `openssl` and handling keys takes about 2 ms, more than many schemes need for a signature. The report lists this cost for each build. A small gap of about 0.1 ms between the Round 2 and Round 3 builds remains.
+- **FAEST `ref`** uses AES-NI code the authors published after Round 2: that of their Round 3 package, and for the one-way function of FAEST-EM-192 and FAEST-EM-256 that of faest-ref v3.0.3. GCC's vector types, which the authors use for field arithmetic, are turned off, so everything except AES and Rijndael is plain C.
+- **SNOVA Round 2 `native` signing is not constant-time.** It is the AVX2 code of the submission package, which looks up tables at positions that depend on the secret key. The authors later replaced it in their liboqs version with constant-time code that takes up to 2.5 times as long to sign. This project measures what was submitted, so it uses the faster code. The Round 3 package describes its signing code as constant-time (not checked here). Part of the difference between the rounds can therefore be the price of that protection.
+- **QR-UOV Round 3 `native`** fills two lookup tables of 1 MB each the first time a process uses it, which takes about 3 ms (11 million cycles). This is the authors' design. Every `openssl` command is a new process, so every key generation, signature and verification pays it, and the smallest sets are slower than `ref` here although the algorithm itself is several times faster. A long-running server would pay it once.
+- **MAYO and MQOM** have no separate reference code; `ref` is the authors' portable C.
+- **SHA-3 is not equally fast everywhere.** liboqs uses AVX2, OpenSSL scalar assembly, so ML-DSA and SLH-DSA-SHAKE gain less from acceleration than the candidates.
+- **SLH-DSA** in OpenSSL computes one hash at a time. The SPHINCS+ team's AVX2 code, which computes several at once, is in neither OpenSSL nor liboqs and is not measured.
+- **ECDSA signatures** vary between 70 and 72 bytes because of their encoding; `sizes.json` has the size of one of them.
+- **AVX-512** code runs only on CPUs that have it. The session's manifest records the CPU.
+- MQOM names of Round 2 end in `r3` or `r5`. That is the number of rounds, not the security level.
 
-> [!IMPORTANT]
-> Make sure you have run the dependency install and OpenSSL/oqs setup scripts before running benchmarks.  
-> Skipping these steps can lead to failures or missing results.  
+## Which version of each candidate
 
-You can run the benchmarks Python script like so:  
+The code is what the authors submitted to NIST, not their newest work, so that both rounds are fixed and citable. Newer upstream versions of FAEST, MAYO, MQOM, SNOVA and UOV exist and can be faster. Differences from the packages on NIST's website:
 
-```bash
-# From the project root:
-./run_benchmarks.py
-```
+| Candidate | Difference |
+|---|---|
+| MQOM Round 2 | v2.1 (36 sets), while NIST's page has v2.0 (24 sets); signatures differ between the two |
+| UOV Round 2 | the authors' GitHub code; same output as the package |
+| SNOVA Round 2 | `native` is the package's AVX2 code; `ref` is compiled from the authors' liboqs version on GitHub; same output as the package |
+| SNOVA Round 3 | `native` is the package's GFNI code; `ref` is the authors' GitHub code (v3.1); same output as the package |
 
-If you want to run the benchmarks headless, use the `run_benchmarking_headless.sh` script:  
+Output was compared with the submissions' known-answer tests, 100 records per parameter set.
 
-```bash
-# From the project root:
-./run_benchmarks_headless.sh
-# Will output:
-# - run_benchmarks.log file with combined stdout and stderr
-```
+### Are all parameter sets included?
 
-Once benchmarks are complete, results will be available in `results/benchmarks.csv`.  
+Yes: every set that a submission proposes and ships code for, in both rounds. The names and the key and signature sizes were compared with the tables of the 16 specifications. The only differences are single bytes for three QR-UOV sizes (with AES and with SHAKE), because the Round 2 specification rounds down.
 
-> [!TIP]
-> For consistent benchmarking results, run the scripts on an idle machine and avoid running other CPU-intensive tasks during a benchmark run.
+The specifications also mention the variants below. They are not measured, because the packages have no ready-made build or test vectors for them:
 
-You can clean all built files with:  
+| Specification | Not included |
+|---|---|
+| MAYO, both rounds | Table 2.2, additional parameter sets |
+| MQOM, both rounds | the VOLEitH variant and (Round 3) the "non-optimized" variant, shown for comparison |
+| QR-UOV Round 3 | Appendix C, expanded keys; the signing countermeasure of Table 15 |
+| SDitH, both rounds | Section 6: F256, TCitH and (Round 3) "simple" variants |
+| SNOVA Round 3 | Table 6, alternative parameter sets |
+| SQIsign Round 3 | Table 20, alternative primes |
+| UOV, both rounds | public-key expansion with 4-round AES |
 
-```bash
-# From the project root:
-./clean --apply
+## Layout
 
-# Usage: ./clean (--dry-run|--apply) [-oqs]
-# Options:
-#   --dry-run   List what would be removed (no deletions)
-#   --apply     Perform removals
-#   -oqs        Also remove top-level oqs-provider directory (disabled by default)
-```
+| Path | Contents |
+|---|---|
+| [bench.py](bench.py), [pqcbench/](pqcbench/) | the command-line tool |
+| [harness/](harness/) | launcher for measuring, profiler for `audit` |
+| [config/](config/) | what to build and which algorithms to measure |
+| [patches/](patches/) | the changes made to OpenSSL and oqs-provider |
+| `_build/`, `_results/` | builds and measurements, ignored by git |
 
-### Testing  
+## License
 
-You can run tests for all algorithm families or a specific family.  
-From the project root, use the script [tests/run_tests.sh](/tests/run_tests.sh) - see usage examples below.
-
-- Run a single family (example: CROSS):
-
-```bash
-./tests/run_tests.sh CROSS
-```
-
-- Run all families:
-
-```bash
-./tests/run_tests.sh
-```
-
-- Override which OpenSSL binary is used (useful for a locally-built wrapper):
-
-```bash
-OPENSSL=/path/to/openssl ./tests/run_tests.sh
-```
-
-- Disable colored output (useful when redirecting output or in CI):
-
-```bash
-NO_COLOR=1 ./tests/run_tests.sh CROSS
-```
-
-- Usage help:
-
-```bash
-./tests/run_tests.sh --help
-```
-
----
-
-##### References & Notes
-
-[^1]: List of Round 2 Digital Signature Candidates: [Round 2 Additional Signatures](https://csrc.nist.gov/Projects/pqc-dig-sig/round-2-additional-signatures)  
-
-[^2]: Current standardized PQC Signature Schemes: [NIST Releases First 3 Finalized Post-Quantum Encryption Standards](https://www.nist.gov/news-events/news/2024/08/nist-releases-first-3-finalized-post-quantum-encryption-standards)   
-
-[^3]: By algorithm version, we mean the specific level of the algorithm, e.g. for Dilithium (which is one algorithm): p256_mldsa44 (level 2), p384_mldsa65 (level 3), & p521_mldsa87 (level 5) - each with different security levels. Also see: NIST Security Levels: [PQC Security (Evaluation Criteria)](https://csrc.nist.gov/projects/post-quantum-cryptography/post-quantum-cryptography-standardization/evaluation-criteria/security-(evaluation-criteria))  
+See [LICENSE.md](LICENSE.md).

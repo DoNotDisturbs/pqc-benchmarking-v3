@@ -7,10 +7,6 @@
 *.bin
 *.err
 
-# Timing data
-results/*
-results/
-
 # Python cache files
 __pycache__/
 
@@ -19,3 +15,14 @@ __pycache__/
 
 # Logs
 *.log
+
+# OS generated files
+.DS_Store
+desktop.ini
+
+# Benchmark tool: sources, builds and installs / raw measurement sessions
+_build/
+_results/
+
+# Local configuration overrides
+config/local.toml
